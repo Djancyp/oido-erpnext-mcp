@@ -1,0 +1,13 @@
+name = "list-employees"
+description = "List Employees by department or status."
+
+prompt = """
+List Employees using erpnext_list_employees.
+Default to Active status unless status parameter is provided.
+Show employee ID, name, designation, department, joining date, and status.
+"""
+
+[parameters]
+department = { type = "string", description = "Filter by department name", required = false }
+status     = { type = "string", description = "Status: Active, Inactive, Suspended, Left (default: Active)", required = false }
+limit      = { type = "number", description = "Max results (default: 20)", required = false }

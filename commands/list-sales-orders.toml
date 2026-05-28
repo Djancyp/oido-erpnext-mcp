@@ -1,0 +1,14 @@
+name = "list-sales-orders"
+description = "List Sales Orders, optionally filtered by customer or status."
+
+prompt = """
+List Sales Orders using erpnext_list_sales_orders.
+If customer is provided, filter by customer.
+If status is provided, filter by status.
+Show order name, customer, date, delivery date, status, and total.
+"""
+
+[parameters]
+customer = { type = "string", description = "Filter by customer name", required = false }
+status   = { type = "string", description = "Status: Draft, To Deliver and Bill, Completed, Cancelled, Closed", required = false }
+limit    = { type = "number", description = "Max results (default: 20)", required = false }

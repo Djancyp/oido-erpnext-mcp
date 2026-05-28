@@ -1,0 +1,12 @@
+name = "run-report"
+description = "Execute a Frappe report by name with optional filters."
+
+prompt = """
+Run the Frappe report {{report_name}} using erpnext_run_report.
+If filters are provided, pass them as a JSON object.
+Display the result columns and rows in a readable format.
+"""
+
+[parameters]
+report_name = { type = "string", description = "Frappe report name e.g. Trial Balance, Profit and Loss Statement, Accounts Receivable", required = true }
+filters     = { type = "string", description = "JSON object of filters e.g. {\"company\":\"My Company\",\"fiscal_year\":\"2026\"}", required = false }

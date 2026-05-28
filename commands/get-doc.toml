@@ -1,0 +1,11 @@
+name = "get-doc"
+description = "Fetch a single ERPNext document by DocType and name."
+
+prompt = """
+Fetch the full document {{name}} of type {{doctype}} using erpnext_get_doc.
+Display all fields in a readable format.
+"""
+
+[parameters]
+doctype = { type = "string", description = "DocType name e.g. Sales Order, Customer, Employee", required = true }
+name    = { type = "string", description = "Document name / ID", required = true }

@@ -1,0 +1,13 @@
+name = "list-invoices"
+description = "List Sales Invoices by customer or payment status."
+
+prompt = """
+List Sales Invoices using erpnext_list_sales_invoices.
+Filter by customer and/or status if provided.
+Show invoice name, customer, date, due date, total, outstanding amount, and status.
+"""
+
+[parameters]
+customer = { type = "string", description = "Filter by customer name", required = false }
+status   = { type = "string", description = "Status: Unpaid, Paid, Overdue, Draft, Return, Cancelled", required = false }
+limit    = { type = "number", description = "Max results (default: 20)", required = false }

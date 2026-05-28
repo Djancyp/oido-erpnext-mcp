@@ -1,0 +1,13 @@
+name = "list-leads"
+description = "List CRM Leads by status or owner."
+
+prompt = """
+List CRM Leads using erpnext_list_leads.
+Filter by status and/or lead owner if provided.
+Show lead name, company, email, mobile, status, and owner.
+"""
+
+[parameters]
+status = { type = "string", description = "Status: Lead, Open, Replied, Opportunity, Interested, Converted, Do Not Contact", required = false }
+owner  = { type = "string", description = "Filter by lead owner email", required = false }
+limit  = { type = "number", description = "Max results (default: 20)", required = false }

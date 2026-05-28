@@ -1,0 +1,12 @@
+name = "list-customers"
+description = "List ERPNext customers with optional name search."
+
+prompt = """
+List ERPNext customers using erpnext_list_customers.
+If search is provided, filter by customer name.
+Display name, type, territory, and contact info.
+"""
+
+[parameters]
+search = { type = "string", description = "Search by customer name (partial match)", required = false }
+limit  = { type = "number", description = "Max results (default: 20)", required = false }

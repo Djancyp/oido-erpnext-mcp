@@ -1,0 +1,39 @@
+{
+  "name": "oido-erpnext",
+  "version": "1.0.0",
+  "description": "Manage ERPNext Sales, CRM, HR, and Accounting via MCP. Full CRUD + submit/cancel + reports.",
+  "runtime": "make build",
+  "mcpServers": {
+    "oido-erpnext": {
+      "command": "${extensionPath}/oido-erpnext-mcp",
+      "args": [],
+      "env": {
+        "ERPNEXT_URL": "${ERPNEXT_URL}",
+        "ERPNEXT_API_KEY": "${ERPNEXT_API_KEY}",
+        "ERPNEXT_API_SECRET": "${ERPNEXT_API_SECRET}"
+      }
+    }
+  },
+  "contextFileName": "OIDO.md",
+  "excludeTools": [],
+  "settings": [
+    {
+      "name": "ERPNEXT_URL",
+      "description": "Base URL of your ERPNext / Frappe instance (e.g. https://erp.yourcompany.com)",
+      "defaultValue": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "name": "ERPNEXT_API_KEY",
+      "description": "API key from ERPNext: Settings → User → API Access → Generate Keys",
+      "defaultValue": "",
+      "type": "string"
+    },
+    {
+      "name": "ERPNEXT_API_SECRET",
+      "description": "API secret paired with ERPNEXT_API_KEY",
+      "defaultValue": "",
+      "type": "string"
+    }
+  ]
+}

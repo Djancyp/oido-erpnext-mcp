@@ -1082,6 +1082,301 @@ func (h *MCPHandler) HandleGetProfitLoss(_ context.Context, _ *mcp.CallToolReque
 	return rawResult(result), nil, nil
 }
 
+// --- Webhook arg types ---
+
+type ListWebhooksArgs struct {
+	DocType string `json:"doctype,omitempty" jsonschema:"Filter by watched DocType e.g. Issue, Quotation, Comment"`
+	Enabled *bool  `json:"enabled,omitempty" jsonschema:"Filter by enabled status"`
+	Limit   int    `json:"limit,omitempty"   jsonschema:"Max results (default: 20)"`
+}
+
+type CreateWebhookArgs struct {
+	Name        string `json:"name,omitempty"         jsonschema:"Webhook display name e.g. oido-issue-prod"`
+	DocType     string `json:"doctype"                jsonschema:"DocType to watch: Issue, Quotation, Comment"`
+	Trigger     string `json:"trigger"                jsonschema:"Trigger event: after_insert, on_update, on_submit, on_cancel, on_trash"`
+	RequestURL  string `json:"request_url"            jsonschema:"Webhook destination URL e.g. https://oidostudio.com/webhooks/erp"`
+	Secret      string `json:"secret,omitempty"       jsonschema:"HMAC webhook secret for signature verification"`
+	WebhookJSON string `json:"webhook_json,omitempty" jsonschema:"Jinja2 body template as JSON string e.g. {\"name\": \"{{ doc.name }}\", \"status\": \"{{ doc.status }}\"}"`
+	HeadersJSON string `json:"headers,omitempty"      jsonschema:"HTTP headers as JSON array e.g. [{\"key\":\"Content-Type\",\"value\":\"application/json\"}]"`
+}
+
+type ToggleWebhookArgs struct {
+	Name    string `json:"name"    jsonschema:"Webhook document name"`
+	Enabled bool   `json:"enabled" jsonschema:"true to enable, false to disable"`
+}
+
+type WebhookNameArgs struct {
+	Name string `json:"name" jsonschema:"Webhook document name"`
+}
+
+// --- Custom Field arg types ---
+
+type ListCustomFieldsArgs struct {
+	DocType string `json:"doctype,omitempty" jsonschema:"Filter by DocType e.g. Quotation, Sales Order"`
+	Limit   int    `json:"limit,omitempty"   jsonschema:"Max results (default: 50)"`
+}
+
+type AddCustomFieldArgs struct {
+	DocType      string `json:"doctype"               jsonschema:"DocType to add field to e.g. Quotation"`
+	Label        string `json:"label"                 jsonschema:"Field label shown in form e.g. Issue"`
+	FieldType    string `json:"fieldtype"             jsonschema:"Frappe field type: Link, Data, Text, Int, Float, Date, Check, Select, etc."`
+	Options      string `json:"options,omitempty"     jsonschema:"For Link fields: target DocType name e.g. Issue. For Select fields: newline-separated options."`
+	InsertAfter  string `json:"insert_after,omitempty" jsonschema:"Fieldname to insert this field after e.g. customer"`
+	Mandatory    bool   `json:"mandatory,omitempty"   jsonschema:"Make this field mandatory"`
+}
+
+// --- Issue arg types ---
+
+type ListIssuesArgs struct {
+	Status   string `json:"status,omitempty"   jsonschema:"Status: Open, Replied, Resolved, Closed"`
+	Customer string `json:"customer,omitempty" jsonschema:"Filter by customer name (partial match)"`
+	Priority string `json:"priority,omitempty" jsonschema:"Priority: Low, Medium, High, Urgent"`
+	Limit    int    `json:"limit,omitempty"    jsonschema:"Max results (default: 20)"`
+}
+
+type CreateIssueArgs struct {
+	Subject     string `json:"subject"               jsonschema:"Issue subject / title"`
+	Customer    string `json:"customer,omitempty"    jsonschema:"Customer name"`
+	RaisedBy    string `json:"raised_by,omitempty"   jsonschema:"Email of the person who raised the issue"`
+	Description string `json:"description,omitempty" jsonschema:"Detailed description (HTML or plain text)"`
+	Priority    string `json:"priority,omitempty"    jsonschema:"Low, Medium, High, Urgent"`
+	Status      string `json:"status,omitempty"      jsonschema:"Initial status (default: Open)"`
+}
+
+// --- Comment arg types ---
+
+type ListCommentsArgs struct {
+	RefDocType string `json:"reference_doctype,omitempty" jsonschema:"DocType of the parent document e.g. Issue, Sales Order"`
+	RefName    string `json:"reference_name,omitempty"    jsonschema:"Name of the parent document e.g. ISS-0001"`
+	Limit      int    `json:"limit,omitempty"             jsonschema:"Max results (default: 50)"`
+}
+
+type AddCommentArgs struct {
+	RefDocType  string `json:"reference_doctype"       jsonschema:"DocType of the document to comment on e.g. Issue"`
+	RefName     string `json:"reference_name"          jsonschema:"Document name e.g. ISS-0001"`
+	Content     string `json:"content"                 jsonschema:"Comment text (HTML or plain text)"`
+	CommentType string `json:"comment_type,omitempty"  jsonschema:"Comment type: Comment (default), Info, Warning, Workflow"`
+}
+
+// --- Quotation → Sales Order arg type ---
+
+type MakeSalesOrderArgs struct {
+	QuotationName string `json:"quotation_name" jsonschema:"Submitted Quotation name to convert e.g. QTN-0001"`
+}
+
+// --- Webhook handlers ---
+
+func (h *MCPHandler) HandleListWebhooks(_ context.Context, _ *mcp.CallToolRequest, args ListWebhooksArgs) (*mcp.CallToolResult, any, error) {
+	docs, err := h.client.ListWebhooks(args.DocType, args.Enabled, args.Limit)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return listResult(docs, "Webhook"), nil, nil
+}
+
+func (h *MCPHandler) HandleCreateWebhook(_ context.Context, _ *mcp.CallToolRequest, args CreateWebhookArgs) (*mcp.CallToolResult, any, error) {
+	if args.DocType == "" {
+		return errResult("doctype is required"), nil, nil
+	}
+	if args.Trigger == "" {
+		return errResult("trigger is required (after_insert, on_update, on_submit, on_cancel, on_trash)"), nil, nil
+	}
+	if args.RequestURL == "" {
+		return errResult("request_url is required"), nil, nil
+	}
+
+	var headers []map[string]string
+	if args.HeadersJSON != "" {
+		if err := json.Unmarshal([]byte(args.HeadersJSON), &headers); err != nil {
+			return errResult("invalid headers JSON: " + err.Error()), nil, nil
+		}
+	} else {
+		headers = []map[string]string{{"key": "Content-Type", "value": "application/json"}}
+	}
+
+	doc, err := h.client.CreateWebhook(args.Name, args.DocType, args.Trigger, args.RequestURL, args.Secret, args.WebhookJSON, headers)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	var result map[string]interface{}
+	if json.Unmarshal(doc, &result) == nil {
+		if name, ok := result["name"].(string); ok {
+			return textResult(fmt.Sprintf("Webhook created: %s (DocType: %s, Trigger: %s, URL: %s)", name, args.DocType, args.Trigger, args.RequestURL)), nil, nil
+		}
+	}
+	return rawResult(doc), nil, nil
+}
+
+func (h *MCPHandler) HandleToggleWebhook(_ context.Context, _ *mcp.CallToolRequest, args ToggleWebhookArgs) (*mcp.CallToolResult, any, error) {
+	if args.Name == "" {
+		return errResult("name is required"), nil, nil
+	}
+	_, err := h.client.ToggleWebhook(args.Name, args.Enabled)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	state := "disabled"
+	if args.Enabled {
+		state = "enabled"
+	}
+	return textResult(fmt.Sprintf("Webhook %s %s.", args.Name, state)), nil, nil
+}
+
+func (h *MCPHandler) HandleTestWebhook(_ context.Context, _ *mcp.CallToolRequest, args WebhookNameArgs) (*mcp.CallToolResult, any, error) {
+	if args.Name == "" {
+		return errResult("name is required"), nil, nil
+	}
+	result, err := h.client.TestWebhook(args.Name)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	if result == nil {
+		return textResult(fmt.Sprintf("Webhook %s test enqueued.", args.Name)), nil, nil
+	}
+	return textResult(fmt.Sprintf("Webhook %s test enqueued.\n\n%s", args.Name, string(result))), nil, nil
+}
+
+func (h *MCPHandler) HandleDeleteWebhook(_ context.Context, _ *mcp.CallToolRequest, args WebhookNameArgs) (*mcp.CallToolResult, any, error) {
+	if args.Name == "" {
+		return errResult("name is required"), nil, nil
+	}
+	if err := h.client.DeleteDoc("Webhook", args.Name); err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return textResult(fmt.Sprintf("Webhook %s deleted.", args.Name)), nil, nil
+}
+
+// --- Custom Field handlers ---
+
+func (h *MCPHandler) HandleListCustomFields(_ context.Context, _ *mcp.CallToolRequest, args ListCustomFieldsArgs) (*mcp.CallToolResult, any, error) {
+	limit := args.Limit
+	if limit == 0 {
+		limit = 50
+	}
+	docs, err := h.client.ListCustomFields(args.DocType, limit)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return listResult(docs, "Custom Field"), nil, nil
+}
+
+func (h *MCPHandler) HandleAddCustomField(_ context.Context, _ *mcp.CallToolRequest, args AddCustomFieldArgs) (*mcp.CallToolResult, any, error) {
+	if args.DocType == "" {
+		return errResult("doctype is required"), nil, nil
+	}
+	if args.Label == "" {
+		return errResult("label is required"), nil, nil
+	}
+	if args.FieldType == "" {
+		return errResult("fieldtype is required (Link, Data, Text, Int, Float, Date, Check, Select, etc.)"), nil, nil
+	}
+
+	doc, err := h.client.AddCustomField(args.DocType, args.Label, args.FieldType, args.Options, args.InsertAfter, args.Mandatory)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	var result map[string]interface{}
+	if json.Unmarshal(doc, &result) == nil {
+		if name, ok := result["name"].(string); ok {
+			fn, _ := result["fieldname"].(string)
+			return textResult(fmt.Sprintf("Custom Field created: %s (fieldname: %s) on %s", name, fn, args.DocType)), nil, nil
+		}
+	}
+	return rawResult(doc), nil, nil
+}
+
+// --- Issue handlers ---
+
+func (h *MCPHandler) HandleListIssues(_ context.Context, _ *mcp.CallToolRequest, args ListIssuesArgs) (*mcp.CallToolResult, any, error) {
+	docs, err := h.client.ListIssues(args.Status, args.Customer, args.Priority, args.Limit)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return listResult(docs, "Issue"), nil, nil
+}
+
+func (h *MCPHandler) HandleCreateIssue(_ context.Context, _ *mcp.CallToolRequest, args CreateIssueArgs) (*mcp.CallToolResult, any, error) {
+	if args.Subject == "" {
+		return errResult("subject is required"), nil, nil
+	}
+	body := map[string]interface{}{
+		"subject": args.Subject,
+	}
+	if args.Customer != "" {
+		body["customer"] = args.Customer
+	}
+	if args.RaisedBy != "" {
+		body["raised_by"] = args.RaisedBy
+	}
+	if args.Description != "" {
+		body["description"] = args.Description
+	}
+	if args.Priority != "" {
+		body["priority"] = args.Priority
+	}
+	if args.Status != "" {
+		body["status"] = args.Status
+	}
+	doc, err := h.client.CreateDoc("Issue", body)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	var result map[string]interface{}
+	if json.Unmarshal(doc, &result) == nil {
+		if name, ok := result["name"].(string); ok {
+			return textResult(fmt.Sprintf("Issue created: %s — %s", name, args.Subject)), nil, nil
+		}
+	}
+	return rawResult(doc), nil, nil
+}
+
+// --- Comment handlers ---
+
+func (h *MCPHandler) HandleListComments(_ context.Context, _ *mcp.CallToolRequest, args ListCommentsArgs) (*mcp.CallToolResult, any, error) {
+	limit := args.Limit
+	if limit == 0 {
+		limit = 50
+	}
+	docs, err := h.client.ListComments(args.RefDocType, args.RefName, limit)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return listResult(docs, "Comment"), nil, nil
+}
+
+func (h *MCPHandler) HandleAddComment(_ context.Context, _ *mcp.CallToolRequest, args AddCommentArgs) (*mcp.CallToolResult, any, error) {
+	if args.RefDocType == "" || args.RefName == "" {
+		return errResult("reference_doctype and reference_name are required"), nil, nil
+	}
+	if args.Content == "" {
+		return errResult("content is required"), nil, nil
+	}
+	doc, err := h.client.AddComment(args.RefDocType, args.RefName, args.Content, args.CommentType)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	var result map[string]interface{}
+	if json.Unmarshal(doc, &result) == nil {
+		if name, ok := result["name"].(string); ok {
+			return textResult(fmt.Sprintf("Comment added: %s on %s %s", name, args.RefDocType, args.RefName)), nil, nil
+		}
+	}
+	return rawResult(doc), nil, nil
+}
+
+// --- Quotation → Sales Order handler ---
+
+func (h *MCPHandler) HandleMakeSalesOrder(_ context.Context, _ *mcp.CallToolRequest, args MakeSalesOrderArgs) (*mcp.CallToolResult, any, error) {
+	if args.QuotationName == "" {
+		return errResult("quotation_name is required"), nil, nil
+	}
+	result, err := h.client.MakeSalesOrderFromQuotation(args.QuotationName)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return textResult(fmt.Sprintf("Sales Order draft created from Quotation %s.\nUse erpnext_submit_doc to confirm.\n\n%s", args.QuotationName, string(result))), nil, nil
+}
+
 func buildReportFilters(args FinancialReportArgs) string {
 	parts := []string{fmt.Sprintf(`"company":"%s"`, args.Company)}
 	if args.FiscalYear != "" {
@@ -1265,6 +1560,64 @@ func RunMCPServer() {
 		Name:        "erpnext_get_profit_loss",
 		Description: "Run the Profit and Loss Statement report for a company and fiscal year or date range.",
 	}, handler.HandleGetProfitLoss)
+
+	// --- Webhook tools ---
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_list_webhooks",
+		Description: "List Frappe Webhook records. Filter by watched DocType or enabled status.",
+	}, handler.HandleListWebhooks)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_create_webhook",
+		Description: "Create a Frappe Webhook to POST events (after_insert, on_update, on_submit, etc.) to an external URL. Supports Jinja2 body templates and HMAC secret.",
+	}, handler.HandleCreateWebhook)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_toggle_webhook",
+		Description: "Enable or disable a Frappe Webhook by name. Use to pause dev webhooks without deleting them.",
+	}, handler.HandleToggleWebhook)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_test_webhook",
+		Description: "Trigger ERPNext's built-in webhook test. Sends a test payload to the webhook URL and returns the result.",
+	}, handler.HandleTestWebhook)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_delete_webhook",
+		Description: "Permanently delete a Webhook record from ERPNext.",
+	}, handler.HandleDeleteWebhook)
+
+	// --- Custom Field tools ---
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_list_custom_fields",
+		Description: "List Custom Fields added to ERPNext DocTypes. Filter by DocType to see fields on a specific form.",
+	}, handler.HandleListCustomFields)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_add_custom_field",
+		Description: "Add a Custom Field to any ERPNext DocType (e.g. add a Link field 'custom_issue' to Quotation). Equivalent to Customize Form → Add Field.",
+	}, handler.HandleAddCustomField)
+
+	// --- Support Issue tools ---
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_list_issues",
+		Description: "List Support Issues. Filter by status (Open, Replied, Resolved, Closed), customer, or priority.",
+	}, handler.HandleListIssues)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_create_issue",
+		Description: "Create a Support Issue in ERPNext. Links to a customer and can include description and priority.",
+	}, handler.HandleCreateIssue)
+
+	// --- Comment tools ---
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_list_comments",
+		Description: "List Comments on any document (e.g. all comments on Issue ISS-0001). Returns conversation thread in chronological order.",
+	}, handler.HandleListComments)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_add_comment",
+		Description: "Add a Comment to any ERPNext document (Issue, Sales Order, Quotation, etc.).",
+	}, handler.HandleAddComment)
+
+	// --- Quotation → Sales Order ---
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_make_sales_order",
+		Description: "Convert a submitted Quotation into a Sales Order draft. The quotation must be in Submitted state. Use erpnext_submit_doc afterward to confirm the Sales Order.",
+	}, handler.HandleMakeSalesOrder)
 
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		log.Fatalf("MCP server error: %v", err)

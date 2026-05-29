@@ -469,3 +469,162 @@ func (c *ERPNextClient) ListAccounts(company, rootType, accountType string, limi
 	filters := "[" + strings.Join(parts, ",") + "]"
 	return c.ListDocs("Account", filters, accountFields, limit, "account_name asc")
 }
+
+// --- Webhooks ---
+
+var webhookFields = `["name","webhook_doctype","webhook_trigger","enabled","request_url","request_method"]`
+
+func (c *ERPNextClient) ListWebhooks(doctype string, enabled *bool, limit int) ([]json.RawMessage, error) {
+	var parts []string
+	if doctype != "" {
+		parts = append(parts, fmt.Sprintf(`["webhook_doctype","=","%s"]`, doctype))
+	}
+	if enabled != nil {
+		val := "0"
+		if *enabled {
+			val = "1"
+		}
+		parts = append(parts, fmt.Sprintf(`["enabled","=","%s"]`, val))
+	}
+	filters := "[" + strings.Join(parts, ",") + "]"
+	return c.ListDocs("Webhook", filters, webhookFields, limit, "modified desc")
+}
+
+// CreateWebhook creates a Frappe Webhook record.
+// headers: slice of {"key": "...", "value": "..."} maps
+// webhookJSON: raw Jinja2 template string for the body (e.g. {"name": "{{ doc.name }}"})
+func (c *ERPNextClient) CreateWebhook(name, doctype, trigger, requestURL, secret, webhookJSON string, headers []map[string]string) (json.RawMessage, error) {
+	body := map[string]interface{}{
+		"webhook_doctype": doctype,
+		"webhook_trigger": trigger,
+		"request_url":     requestURL,
+		"request_method":  "POST",
+		"enabled":         1,
+	}
+	if name != "" {
+		body["webhook_name"] = name
+	}
+	if secret != "" {
+		body["webhook_secret"] = secret
+	}
+	if webhookJSON != "" {
+		body["webhook_json"] = webhookJSON
+	}
+	if len(headers) > 0 {
+		body["webhook_headers"] = headers
+	}
+	return c.CreateDoc("Webhook", body)
+}
+
+// ToggleWebhook enables or disables a webhook by name.
+func (c *ERPNextClient) ToggleWebhook(name string, enabled bool) (json.RawMessage, error) {
+	val := 0
+	if enabled {
+		val = 1
+	}
+	return c.UpdateDoc("Webhook", name, map[string]interface{}{"enabled": val})
+}
+
+// TestWebhook triggers the ERPNext built-in webhook test.
+func (c *ERPNextClient) TestWebhook(name string) (json.RawMessage, error) {
+	body := map[string]string{"webhook_name": name}
+	data, _, err := c.do("POST", "/api/method/frappe.core.doctype.webhook.webhook.enqueue_webhook", body)
+	if err != nil {
+		return nil, err
+	}
+	return extractMessage(data)
+}
+
+// --- Custom Fields ---
+
+var customFieldFields = `["name","dt","label","fieldname","fieldtype","options","mandatory","in_list_view","insert_after"]`
+
+func (c *ERPNextClient) ListCustomFields(doctype string, limit int) ([]json.RawMessage, error) {
+	filters := "[]"
+	if doctype != "" {
+		filters = fmt.Sprintf(`[["dt","=","%s"]]`, doctype)
+	}
+	return c.ListDocs("Custom Field", filters, customFieldFields, limit, "modified desc")
+}
+
+// AddCustomField adds a custom field to a DocType via the Custom Field DocType.
+func (c *ERPNextClient) AddCustomField(doctype, label, fieldtype, options, insertAfter string, mandatory bool) (json.RawMessage, error) {
+	body := map[string]interface{}{
+		"dt":        doctype,
+		"label":     label,
+		"fieldtype": fieldtype,
+	}
+	if options != "" {
+		body["options"] = options
+	}
+	if insertAfter != "" {
+		body["insert_after"] = insertAfter
+	}
+	if mandatory {
+		body["mandatory_depends_on"] = ""
+		body["reqd"] = 1
+	}
+	return c.CreateDoc("Custom Field", body)
+}
+
+// --- Support Issues ---
+
+var issueFields = `["name","subject","status","customer","raised_by","owner","priority","creation","modified"]`
+
+func (c *ERPNextClient) ListIssues(status, customer, priority string, limit int) ([]json.RawMessage, error) {
+	var parts []string
+	if status != "" {
+		parts = append(parts, fmt.Sprintf(`["status","=","%s"]`, status))
+	}
+	if customer != "" {
+		parts = append(parts, fmt.Sprintf(`["customer","like","%%%s%%"]`, customer))
+	}
+	if priority != "" {
+		parts = append(parts, fmt.Sprintf(`["priority","=","%s"]`, priority))
+	}
+	filters := "[" + strings.Join(parts, ",") + "]"
+	return c.ListDocs("Issue", filters, issueFields, limit, "modified desc")
+}
+
+// --- Comments ---
+
+var commentFields = `["name","reference_doctype","reference_name","content","comment_type","owner","creation"]`
+
+func (c *ERPNextClient) ListComments(refDoctype, refName string, limit int) ([]json.RawMessage, error) {
+	var parts []string
+	if refDoctype != "" {
+		parts = append(parts, fmt.Sprintf(`["reference_doctype","=","%s"]`, refDoctype))
+	}
+	if refName != "" {
+		parts = append(parts, fmt.Sprintf(`["reference_name","=","%s"]`, refName))
+	}
+	filters := "[" + strings.Join(parts, ",") + "]"
+	return c.ListDocs("Comment", filters, commentFields, limit, "creation asc")
+}
+
+// AddComment adds a comment to any document.
+func (c *ERPNextClient) AddComment(refDoctype, refName, content, commentType string) (json.RawMessage, error) {
+	ct := commentType
+	if ct == "" {
+		ct = "Comment"
+	}
+	body := map[string]interface{}{
+		"reference_doctype": refDoctype,
+		"reference_name":    refName,
+		"content":           content,
+		"comment_type":      ct,
+	}
+	return c.CreateDoc("Comment", body)
+}
+
+// --- Quotation → Sales Order ---
+
+// MakeSalesOrderFromQuotation converts a submitted Quotation into a Sales Order draft.
+func (c *ERPNextClient) MakeSalesOrderFromQuotation(quotationName string) (json.RawMessage, error) {
+	body := map[string]string{"source_name": quotationName}
+	data, _, err := c.do("POST", "/api/method/erpnext.selling.doctype.quotation.quotation.make_sales_order", body)
+	if err != nil {
+		return nil, err
+	}
+	return extractMessage(data)
+}

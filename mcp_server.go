@@ -54,12 +54,12 @@ func listResult(docs []json.RawMessage, doctype string) *mcp.CallToolResult {
 	if len(docs) == 0 {
 		return textResult(fmt.Sprintf("No %s records found.", doctype))
 	}
-	// Pretty-print the array
-	data, err := json.MarshalIndent(docs, "", "  ")
+	// ponytail: compact JSON — model parses it fine, saves ~25% vs indented rows
+	data, err := json.Marshal(docs)
 	if err != nil {
 		return errResult(err.Error())
 	}
-	return textResult(fmt.Sprintf("%s (%d):\n\n%s", doctype, len(docs), string(data)))
+	return textResult(fmt.Sprintf("%s (%d):\n%s", doctype, len(docs), string(data)))
 }
 
 // --- Arg types ---
@@ -72,6 +72,11 @@ type ListDocsArgs struct {
 	Fields  string `json:"fields,omitempty"   jsonschema:"JSON array of fields to return e.g. [\"name\",\"status\"]. Defaults to all standard fields."`
 	Limit   int    `json:"limit,omitempty"    jsonschema:"Max results (default: 20)"`
 	OrderBy string `json:"order_by,omitempty" jsonschema:"Sort expression e.g. modified desc, posting_date asc"`
+}
+
+type CountDocsArgs struct {
+	DocType string `json:"doctype"           jsonschema:"Frappe DocType name e.g. Lead, Customer, Sales Order"`
+	Filters string `json:"filters,omitempty" jsonschema:"JSON array of filter tuples e.g. [[\"status\",\"=\",\"Open\"]]"`
 }
 
 type GetDocArgs struct {
@@ -331,6 +336,17 @@ func (h *MCPHandler) HandleListDocs(_ context.Context, _ *mcp.CallToolRequest, a
 		return errResult(err.Error()), nil, nil
 	}
 	return listResult(docs, args.DocType), nil, nil
+}
+
+func (h *MCPHandler) HandleCountDocs(_ context.Context, _ *mcp.CallToolRequest, args CountDocsArgs) (*mcp.CallToolResult, any, error) {
+	if args.DocType == "" {
+		return errResult("doctype is required"), nil, nil
+	}
+	n, err := h.client.CountDocs(args.DocType, args.Filters)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return textResult(fmt.Sprintf("%d %s", n, args.DocType)), nil, nil
 }
 
 func (h *MCPHandler) HandleGetDoc(_ context.Context, _ *mcp.CallToolRequest, args GetDocArgs) (*mcp.CallToolResult, any, error) {
@@ -1412,6 +1428,10 @@ func RunMCPServer() {
 		Name:        "erpnext_list_docs",
 		Description: "List documents of any Frappe DocType with optional filters, field selection, and ordering.",
 	}, handler.HandleListDocs)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_count",
+		Description: "Count documents of any DocType (Lead, Customer, Sales Order, ...) with optional filters. Returns ONLY the number. Use this — not list — whenever the question is 'how many'. Cheap: fetches no rows.",
+	}, handler.HandleCountDocs)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "erpnext_get_doc",
 		Description: "Fetch a single Frappe document by DocType and document name (full detail view).",

@@ -170,6 +170,27 @@ func (c *ERPNextClient) ListDocs(doctype, filters, fields string, limit int, ord
 	return result, json.Unmarshal(extracted, &result)
 }
 
+// CountDocs returns the number of documents of a DocType matching filters,
+// via Frappe's get_count method. Returns only an int — no rows fetched.
+// filters: JSON array of filter tuples e.g. [["status","=","Open"]]
+func (c *ERPNextClient) CountDocs(doctype, filters string) (int, error) {
+	params := url.Values{}
+	params.Set("doctype", doctype)
+	if filters != "" {
+		params.Set("filters", filters)
+	}
+	data, _, err := c.do("GET", "/api/method/frappe.client.get_count?"+params.Encode(), nil)
+	if err != nil {
+		return 0, err
+	}
+	msg, err := extractMessage(data)
+	if err != nil {
+		return 0, err
+	}
+	var count int
+	return count, json.Unmarshal(msg, &count)
+}
+
 // GetDoc fetches a single document by DocType and name.
 func (c *ERPNextClient) GetDoc(doctype, name string) (json.RawMessage, error) {
 	path := "/api/resource/" + url.PathEscape(doctype) + "/" + url.PathEscape(name)

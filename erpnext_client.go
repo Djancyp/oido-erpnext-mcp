@@ -191,6 +191,41 @@ func (c *ERPNextClient) CountDocs(doctype, filters string) (int, error) {
 	return count, json.Unmarshal(msg, &count)
 }
 
+// GroupCount returns {fieldValue: count} for a DocType grouped by one field,
+// via a single aggregate query — no rows fetched. groupBy e.g. "status".
+// filters: optional JSON array of filter tuples.
+func (c *ERPNextClient) GroupCount(doctype, groupBy, filters string) (map[string]int, error) {
+	params := url.Values{}
+	params.Set("fields", fmt.Sprintf(`["%s","count(name) as count"]`, groupBy))
+	params.Set("group_by", groupBy)
+	params.Set("limit_page_length", "0")
+	if filters != "" {
+		params.Set("filters", filters)
+	}
+	path := "/api/resource/" + url.PathEscape(doctype) + "?" + params.Encode()
+	data, _, err := c.do("GET", path, nil)
+	if err != nil {
+		return nil, err
+	}
+	extracted, err := extractData(data)
+	if err != nil {
+		return nil, err
+	}
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(extracted, &rows); err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		var key string
+		json.Unmarshal(r[groupBy], &key) // blank key = null group; acceptable
+		var n int
+		json.Unmarshal(r["count"], &n)
+		out[key] = n
+	}
+	return out, nil
+}
+
 // GetDoc fetches a single document by DocType and name.
 func (c *ERPNextClient) GetDoc(doctype, name string) (json.RawMessage, error) {
 	path := "/api/resource/" + url.PathEscape(doctype) + "/" + url.PathEscape(name)

@@ -79,6 +79,12 @@ type CountDocsArgs struct {
 	Filters string `json:"filters,omitempty" jsonschema:"JSON array of filter tuples e.g. [[\"status\",\"=\",\"Open\"]]"`
 }
 
+type GroupCountArgs struct {
+	DocType string `json:"doctype"           jsonschema:"Frappe DocType name e.g. Lead, Sales Order"`
+	GroupBy string `json:"group_by"          jsonschema:"Field to group and count by e.g. status, source, lead_owner"`
+	Filters string `json:"filters,omitempty" jsonschema:"Optional JSON array of filter tuples e.g. [[\"status\",\"=\",\"Open\"]]"`
+}
+
 type GetDocArgs struct {
 	DocType string `json:"doctype" jsonschema:"Frappe DocType name"`
 	Name    string `json:"name"    jsonschema:"Document name / ID"`
@@ -347,6 +353,28 @@ func (h *MCPHandler) HandleCountDocs(_ context.Context, _ *mcp.CallToolRequest, 
 		return errResult(err.Error()), nil, nil
 	}
 	return textResult(fmt.Sprintf("%d %s", n, args.DocType)), nil, nil
+}
+
+func (h *MCPHandler) HandleGroupCount(_ context.Context, _ *mcp.CallToolRequest, args GroupCountArgs) (*mcp.CallToolResult, any, error) {
+	if args.DocType == "" || args.GroupBy == "" {
+		return errResult("doctype and group_by are required"), nil, nil
+	}
+	counts, err := h.client.GroupCount(args.DocType, args.GroupBy, args.Filters)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	var b strings.Builder
+	total := 0
+	fmt.Fprintf(&b, "%s by %s:\n", args.DocType, args.GroupBy)
+	for k, v := range counts {
+		if k == "" {
+			k = "(none)"
+		}
+		fmt.Fprintf(&b, "%s\t%d\n", k, v)
+		total += v
+	}
+	fmt.Fprintf(&b, "Total\t%d", total)
+	return textResult(b.String()), nil, nil
 }
 
 func (h *MCPHandler) HandleGetDoc(_ context.Context, _ *mcp.CallToolRequest, args GetDocArgs) (*mcp.CallToolResult, any, error) {
@@ -1432,6 +1460,10 @@ func RunMCPServer() {
 		Name:        "erpnext_count",
 		Description: "Count documents of any DocType (Lead, Customer, Sales Order, ...) with optional filters. Returns ONLY the number. Use this — not list — whenever the question is 'how many'. Cheap: fetches no rows.",
 	}, handler.HandleCountDocs)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "erpnext_group_count",
+		Description: "Break down a DocType by a field, returning {value: count} in ONE call — no rows fetched. Use for 'how many X by status/source/owner' or any status/segment breakdown. Never list rows just to count them.",
+	}, handler.HandleGroupCount)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "erpnext_get_doc",
 		Description: "Fetch a single Frappe document by DocType and document name (full detail view).",

@@ -112,7 +112,7 @@ type SubmitCancelArgs struct {
 }
 
 type RunReportArgs struct {
-	ReportName string `json:"report_name"        jsonschema:"Frappe report name e.g. Trial Balance, Profit and Loss Statement"`
+	ReportName  string `json:"report_name"        jsonschema:"Frappe report name e.g. Trial Balance, Profit and Loss Statement"`
 	FiltersJSON string `json:"filters,omitempty"  jsonschema:"Report filters as JSON object e.g. {\"company\":\"My Co\",\"fiscal_year\":\"2024\"}"`
 }
 
@@ -139,12 +139,12 @@ type ListSalesOrdersArgs struct {
 }
 
 type CreateSalesOrderArgs struct {
-	Customer         string `json:"customer"                   jsonschema:"Customer name"`
-	DeliveryDate     string `json:"delivery_date"              jsonschema:"Expected delivery date YYYY-MM-DD"`
-	ItemsJSON        string `json:"items"                      jsonschema:"Line items as JSON array e.g. [{\"item_code\":\"ITEM-001\",\"qty\":2,\"rate\":100}]"`
-	Company          string `json:"company,omitempty"          jsonschema:"Company name"`
-	Currency         string `json:"currency,omitempty"         jsonschema:"Currency code e.g. USD"`
-	TransactionDate  string `json:"transaction_date,omitempty" jsonschema:"Order date YYYY-MM-DD (defaults to today)"`
+	Customer        string `json:"customer"                   jsonschema:"Customer name"`
+	DeliveryDate    string `json:"delivery_date"              jsonschema:"Expected delivery date YYYY-MM-DD"`
+	ItemsJSON       string `json:"items"                      jsonschema:"Line items as JSON array e.g. [{\"item_code\":\"ITEM-001\",\"qty\":2,\"rate\":100}]"`
+	Company         string `json:"company,omitempty"          jsonschema:"Company name"`
+	Currency        string `json:"currency,omitempty"         jsonschema:"Currency code e.g. USD"`
+	TransactionDate string `json:"transaction_date,omitempty" jsonschema:"Order date YYYY-MM-DD (defaults to today)"`
 }
 
 type ListSalesInvoicesArgs struct {
@@ -169,12 +169,12 @@ type ListQuotationsArgs struct {
 }
 
 type CreateQuotationArgs struct {
-	PartyType   string `json:"party_type"             jsonschema:"Customer or Lead"`
-	PartyName   string `json:"party_name"             jsonschema:"Customer or Lead name"`
-	ValidTill   string `json:"valid_till,omitempty"   jsonschema:"Quotation validity date YYYY-MM-DD"`
-	ItemsJSON   string `json:"items"                  jsonschema:"Line items as JSON array"`
-	Company     string `json:"company,omitempty"      jsonschema:"Company name"`
-	Currency    string `json:"currency,omitempty"     jsonschema:"Currency code"`
+	PartyType string `json:"party_type"             jsonschema:"Customer or Lead"`
+	PartyName string `json:"party_name"             jsonschema:"Customer or Lead name"`
+	ValidTill string `json:"valid_till,omitempty"   jsonschema:"Quotation validity date YYYY-MM-DD"`
+	ItemsJSON string `json:"items"                  jsonschema:"Line items as JSON array"`
+	Company   string `json:"company,omitempty"      jsonschema:"Company name"`
+	Currency  string `json:"currency,omitempty"     jsonschema:"Currency code"`
 }
 
 // CRM
@@ -205,13 +205,13 @@ type ListOpportunitiesArgs struct {
 }
 
 type CreateOpportunityArgs struct {
-	OpportunityFrom string `json:"opportunity_from"           jsonschema:"Lead or Customer"`
-	PartyName       string `json:"party_name"                 jsonschema:"Lead or Customer name"`
-	OpportunityType string `json:"opportunity_type,omitempty" jsonschema:"Opportunity type e.g. Sales"`
-	SalesStage      string `json:"sales_stage,omitempty"      jsonschema:"Sales stage e.g. Prospecting, Qualification, Proposal"`
-	ExpectedClosing string `json:"expected_closing,omitempty" jsonschema:"Expected closing date YYYY-MM-DD"`
+	OpportunityFrom string  `json:"opportunity_from"           jsonschema:"Lead or Customer"`
+	PartyName       string  `json:"party_name"                 jsonschema:"Lead or Customer name"`
+	OpportunityType string  `json:"opportunity_type,omitempty" jsonschema:"Opportunity type e.g. Sales"`
+	SalesStage      string  `json:"sales_stage,omitempty"      jsonschema:"Sales stage e.g. Prospecting, Qualification, Proposal"`
+	ExpectedClosing string  `json:"expected_closing,omitempty" jsonschema:"Expected closing date YYYY-MM-DD"`
 	Amount          float64 `json:"opportunity_amount,omitempty" jsonschema:"Expected deal value"`
-	Currency        string `json:"currency,omitempty"         jsonschema:"Currency code"`
+	Currency        string  `json:"currency,omitempty"         jsonschema:"Currency code"`
 }
 
 type ListContactsArgs struct {
@@ -237,15 +237,15 @@ type ListEmployeesArgs struct {
 }
 
 type CreateEmployeeArgs struct {
-	FirstName      string `json:"first_name"                jsonschema:"First name"`
-	LastName       string `json:"last_name,omitempty"       jsonschema:"Last name"`
-	DateOfBirth    string `json:"date_of_birth,omitempty"   jsonschema:"Date of birth YYYY-MM-DD"`
-	DateOfJoining  string `json:"date_of_joining"           jsonschema:"Joining date YYYY-MM-DD"`
-	Department     string `json:"department,omitempty"      jsonschema:"Department name"`
-	Designation    string `json:"designation,omitempty"     jsonschema:"Job designation"`
-	Company        string `json:"company,omitempty"         jsonschema:"Company name"`
-	Gender         string `json:"gender,omitempty"          jsonschema:"Male, Female, Other, Prefer not to say"`
-	UserID         string `json:"user_id,omitempty"         jsonschema:"Linked Frappe user email"`
+	FirstName     string `json:"first_name"                jsonschema:"First name"`
+	LastName      string `json:"last_name,omitempty"       jsonschema:"Last name"`
+	DateOfBirth   string `json:"date_of_birth,omitempty"   jsonschema:"Date of birth YYYY-MM-DD"`
+	DateOfJoining string `json:"date_of_joining"           jsonschema:"Joining date YYYY-MM-DD"`
+	Department    string `json:"department,omitempty"      jsonschema:"Department name"`
+	Designation   string `json:"designation,omitempty"     jsonschema:"Job designation"`
+	Company       string `json:"company,omitempty"         jsonschema:"Company name"`
+	Gender        string `json:"gender,omitempty"          jsonschema:"Male, Female, Other, Prefer not to say"`
+	UserID        string `json:"user_id,omitempty"         jsonschema:"Linked Frappe user email"`
 }
 
 type ListLeaveApplicationsArgs struct {
@@ -290,11 +290,11 @@ type ListJournalEntriesArgs struct {
 }
 
 type CreateJournalEntryArgs struct {
-	VoucherType    string `json:"voucher_type"              jsonschema:"Journal Entry, Bank Entry, Cash Entry, Debit Note, Credit Note"`
-	PostingDate    string `json:"posting_date"              jsonschema:"Posting date YYYY-MM-DD"`
-	AccountsJSON   string `json:"accounts"                  jsonschema:"Journal entry accounts as JSON array e.g. [{\"account\":\"Cash - Co\",\"debit_in_account_currency\":1000},{\"account\":\"Sales - Co\",\"credit_in_account_currency\":1000}]"`
-	Company        string `json:"company,omitempty"         jsonschema:"Company name"`
-	UserRemark     string `json:"user_remark,omitempty"     jsonschema:"Narration / remark"`
+	VoucherType  string `json:"voucher_type"              jsonschema:"Journal Entry, Bank Entry, Cash Entry, Debit Note, Credit Note"`
+	PostingDate  string `json:"posting_date"              jsonschema:"Posting date YYYY-MM-DD"`
+	AccountsJSON string `json:"accounts"                  jsonschema:"Journal entry accounts as JSON array e.g. [{\"account\":\"Cash - Co\",\"debit_in_account_currency\":1000},{\"account\":\"Sales - Co\",\"credit_in_account_currency\":1000}]"`
+	Company      string `json:"company,omitempty"         jsonschema:"Company name"`
+	UserRemark   string `json:"user_remark,omitempty"     jsonschema:"Narration / remark"`
 }
 
 type ListPaymentEntriesArgs struct {
@@ -1161,12 +1161,12 @@ type ListCustomFieldsArgs struct {
 }
 
 type AddCustomFieldArgs struct {
-	DocType      string `json:"doctype"               jsonschema:"DocType to add field to e.g. Quotation"`
-	Label        string `json:"label"                 jsonschema:"Field label shown in form e.g. Issue"`
-	FieldType    string `json:"fieldtype"             jsonschema:"Frappe field type: Link, Data, Text, Int, Float, Date, Check, Select, etc."`
-	Options      string `json:"options,omitempty"     jsonschema:"For Link fields: target DocType name e.g. Issue. For Select fields: newline-separated options."`
-	InsertAfter  string `json:"insert_after,omitempty" jsonschema:"Fieldname to insert this field after e.g. customer"`
-	Mandatory    bool   `json:"mandatory,omitempty"   jsonschema:"Make this field mandatory"`
+	DocType     string `json:"doctype"               jsonschema:"DocType to add field to e.g. Quotation"`
+	Label       string `json:"label"                 jsonschema:"Field label shown in form e.g. Issue"`
+	FieldType   string `json:"fieldtype"             jsonschema:"Frappe field type: Link, Data, Text, Int, Float, Date, Check, Select, etc."`
+	Options     string `json:"options,omitempty"     jsonschema:"For Link fields: target DocType name e.g. Issue. For Select fields: newline-separated options."`
+	InsertAfter string `json:"insert_after,omitempty" jsonschema:"Fieldname to insert this field after e.g. customer"`
+	Mandatory   bool   `json:"mandatory,omitempty"   jsonschema:"Make this field mandatory"`
 }
 
 // --- Issue arg types ---
@@ -1441,7 +1441,7 @@ func RunMCPServer() {
 	client, err := NewERPNextClient()
 	if err != nil {
 		log.Printf("Warning: ERPNext client init failed (tools will return errors): %v", err)
-		client = &ERPNextClient{httpClient: &http.Client{}}
+		client = &ERPNextClient{httpClient: &http.Client{Timeout: requestTimeout}}
 	}
 
 	handler := NewMCPHandler(client)

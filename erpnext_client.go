@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ERPNextClient wraps the Frappe/ERPNext REST API.
@@ -22,6 +23,11 @@ type ERPNextClient struct {
 }
 
 // NewERPNextClient creates a client from environment variables.
+// requestTimeout bounds every call. A zero-value http.Client has no timeout at
+// all, so a server that accepts the connection and never answers held the tool
+// (and the turn behind it) open indefinitely.
+const requestTimeout = 60 * time.Second
+
 func NewERPNextClient() (*ERPNextClient, error) {
 	baseURL := os.Getenv("ERPNEXT_URL")
 	if baseURL == "" {
@@ -39,7 +45,7 @@ func NewERPNextClient() (*ERPNextClient, error) {
 		baseURL:    baseURL,
 		apiKey:     apiKey,
 		apiSecret:  apiSecret,
-		httpClient: &http.Client{},
+		httpClient: &http.Client{Timeout: requestTimeout},
 	}, nil
 }
 
